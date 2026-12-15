@@ -52,6 +52,28 @@
       <div id="check-prompt" class="prompt hidden"></div>
     </section>
 
+    <!-- Drive -->
+    <section class="card" id="card-drive">
+      <div class="card-head">
+        <h2>Drive</h2>
+        <span class="drive-readout" id="drive-readout">L 0% · R 0%</span>
+      </div>
+      <div class="joy-wrap">
+        <div id="joystick" class="joystick disabled" role="application"
+             aria-label="Drive joystick. Drag to drive; release to stop. Keyboard: W A S D or arrow keys.">
+          <div class="joy-ring"></div>
+          <div class="knob"></div>
+        </div>
+      </div>
+      <div class="meter-row">
+        <span>Max speed</span>
+        <input type="range" id="drive-max" min="10" max="100" step="5" value="50" aria-label="Max drive speed">
+        <b id="drive-max-val">50%</b>
+      </div>
+      <p class="hint">Turn on Enable, then drag the stick or hold <b>W A S D</b> or the arrow keys.
+        Up drives forward and left/right turns in place. Letting go stops the robot.</p>
+    </section>
+
     <!-- Motors -->
     <section class="card">
       <div class="card-head">

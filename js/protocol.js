@@ -59,7 +59,9 @@ export function buildControl(seq, enabled, f = {}) {
     if (f.motors) {
       f.motors.forEach((m, i) => {
         mask |= C.MOTOR0 << i;
-        i16(Math.round(clamp(m, -1, 1) * MOTOR_MAX));
+        // Round half away from zero so +x and -x give symmetric PWM (Math.round(-127.5) is -127).
+        const v = clamp(m, -1, 1) * MOTOR_MAX;
+        i16(Math.sign(v) * Math.round(Math.abs(v)));
       });
     }
     if (f.servos) {

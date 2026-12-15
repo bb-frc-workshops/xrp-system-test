@@ -92,6 +92,106 @@ const servoUI = SERVO_NAMES.map((name, i) => {
   }
 }
 
+// ---------------------------------------------------------------- drive joystick
+// Arcade drive: stick up = forward, sideways = turn. Inputs are squared (as in WPILib arcadeDrive)
+// for finer control near center. Output goes through the Left/Right motor rows, so the sliders
+// mirror what the robot is being told and the right-motor inversion is applied in one place.
+
+const joy = $('joystick');
+const knob = joy.querySelector('.knob');
+const driveMax = $('drive-max');
+let joyPointer = null;
+const driveKeys = new Set();
+const KEY_DIRS = {
+  KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
+  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+};
+
+driveMax.value = localStorage.getItem('xrp.driveMax') || 50;
+$('drive-max-val').textContent = `${driveMax.value}%`;
+driveMax.addEventListener('input', () => {
+  $('drive-max-val').textContent = `${driveMax.value}%`;
+  localStorage.setItem('xrp.driveMax', driveMax.value);
+});
+
+const canDrive = () => xrp.enabled && !checkRunning;
+
+/** x: right +, y: forward +, both in -1..1 (vector clamped to unit circle). */
+function drive(x, y) {
+  const sq = (v) => Math.sign(v) * v * v;
+  const max = Number(driveMax.value) / 100;
+  let l = sq(y) + sq(x), r = sq(y) - sq(x);
+  const m = Math.max(1, Math.abs(l), Math.abs(r));
+  l = Math.round((l / m) * max * 100);
+  r = Math.round((r / m) * max * 100);
+  motorUI[0].set(l);
+  motorUI[1].set(r);
+  $('drive-readout').textContent = `L ${l}% · R ${r}%`;
+  const R = joy.clientWidth / 2 * 0.66;
+  knob.style.transform = `translate(${x * R}px, ${-y * R}px)`;
+}
+
+function driveStop() {
+  const wasActive = joyPointer != null || driveKeys.size > 0 || joy.classList.contains('active');
+  joyPointer = null;
+  driveKeys.clear();
+  joy.classList.remove('active');
+  knob.style.transform = '';
+  $('drive-readout').textContent = 'L 0% · R 0%';
+  if (wasActive) { motorUI[0].set(0); motorUI[1].set(0); }
+}
+
+function joyVector(e) {
+  const r = joy.getBoundingClientRect();
+  const R = (r.width / 2) * 0.66;
+  let x = (e.clientX - (r.left + r.width / 2)) / R;
+  let y = -(e.clientY - (r.top + r.height / 2)) / R;
+  const mag = Math.hypot(x, y);
+  if (mag > 1) { x /= mag; y /= mag; }
+  return [x, y];
+}
+
+joy.addEventListener('pointerdown', (e) => {
+  if (!canDrive() || joyPointer != null) return;
+  e.preventDefault();
+  joyPointer = e.pointerId;
+  joy.setPointerCapture(e.pointerId);
+  joy.classList.add('active');
+  drive(...joyVector(e));
+});
+joy.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== joyPointer) return;
+  if (!canDrive()) return driveStop();
+  drive(...joyVector(e));
+});
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  joy.addEventListener(ev, (e) => { if (e.pointerId === joyPointer) driveStop(); });
+}
+
+function keyDrive() {
+  if (!driveKeys.size) return driveStop();
+  const has = (d) => [...driveKeys].some((k) => KEY_DIRS[k] === d);
+  let x = (has('right') ? 1 : 0) - (has('left') ? 1 : 0);
+  let y = (has('up') ? 1 : 0) - (has('down') ? 1 : 0);
+  if (x && y) { x *= Math.SQRT1_2; y *= Math.SQRT1_2; }
+  joy.classList.add('active');
+  drive(x, y);
+}
+window.addEventListener('keydown', (e) => {
+  if (!KEY_DIRS[e.code] || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest?.('input, textarea, select')) return; // let arrows move focused sliders
+  if (!canDrive() || joyPointer != null) return;
+  e.preventDefault();
+  driveKeys.add(e.code);
+  keyDrive();
+});
+window.addEventListener('keyup', (e) => {
+  if (!driveKeys.has(e.code)) return;
+  driveKeys.delete(e.code);
+  keyDrive();
+});
+window.addEventListener('blur', driveStop);
+
 // ---------------------------------------------------------------- update check
 // GitHub Pages lets browsers cache files for 10 minutes, so an open (or cached) page can be stale.
 // Compare against the deployed version and offer a reload. Never auto-reload: it would drop the BLE link.
@@ -154,6 +254,8 @@ xrp.addEventListener('enabled', ({ detail: on }) => {
     m.buttons.forEach((b) => (b.disabled = !on));
   });
   servoUI.forEach((s) => { s.slider.disabled = !on; s.btn.disabled = !on; });
+  driveStop();
+  joy.classList.toggle('disabled', !on);
   if (!on) {
     sweepToken++;
     if (motorPhase) checkAbort = true; // user disabled mid motor test
@@ -325,6 +427,7 @@ $('btn-run-check').addEventListener('click', () => {
 
 async function runCheck() {
   checkRunning = true;
+  driveStop();
   checkAbort = false;
   const btn = $('btn-run-check');
   btn.textContent = 'Cancel';
