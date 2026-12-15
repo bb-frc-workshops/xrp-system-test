@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14171c">
+  <title>XRP System Check</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="sticky">
+    <header class="top">
+      <div class="brand">
+        <h1>XRP System Check</h1>
+        <span id="conn-pill" class="pill">Not connected</span>
+      </div>
+      <div class="top-actions">
+        <span id="vin-pill" class="pill hidden"></span>
+        <button id="btn-connect" class="primary">Connect</button>
+      </div>
+    </header>
+    <section id="safety" class="safety" aria-label="Robot outputs">
+      <label class="switch">
+        <input type="checkbox" id="chk-enable" disabled>
+        <span class="slider"></span>
+        <span class="switch-label" id="enable-label">Disabled</span>
+      </label>
+      <button id="btn-stop" class="stop" disabled>STOP <small>(space)</small></button>
+    </section>
+  </div>
+
+  <div id="unsupported" class="banner err hidden">
+    This browser doesn't support Web Bluetooth. Use <b>Chrome</b> or <b>Edge</b> on a laptop or on Android.
+    On iPhone or iPad, use the <b>Bluefy</b> browser app. Safari and Firefox won't work.
+  </div>
+
+  <main class="grid">
+    <!-- System check -->
+    <section class="card wide" id="card-check">
+      <div class="card-head">
+        <h2>Quick system check</h2>
+        <button id="btn-run-check" class="primary" disabled>Run check</button>
+      </div>
+      <p class="hint">Checks telemetry, battery, IMU, sensors, the user button, and each motor with its encoder.
+        <b>Lift the robot so its wheels are off the ground</b> before you run the motor tests.</p>
+      <ol id="check-results" class="results"></ol>
+      <div id="check-prompt" class="prompt hidden"></div>
+    </section>
+
+    <!-- Motors -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Motors &amp; encoders</h2>
+        <button id="btn-zero-enc" class="ghost small">Zero counts</button>
+      </div>
+      <div id="motors"></div>
+      <p class="hint">Sliders only drive the motors while outputs are enabled. Positive power should give positive encoder counts.</p>
+    </section>
+
+    <!-- IMU -->
+    <section class="card">
+      <div class="card-head">
+        <h2>IMU</h2>
+        <button id="btn-zero-yaw" class="ghost small">Zero angles</button>
+      </div>
+      <div class="imu-viz">
+        <svg id="heading" viewBox="-60 -60 120 120" aria-label="Heading">
+          <circle r="54" class="dial"/>
+          <g class="ticks"></g>
+          <g id="heading-needle"><path d="M0,-46 L8,6 L0,0 L-8,6 Z" class="needle"/></g>
+          <text y="28" text-anchor="middle" id="heading-text" class="dial-text">0°</text>
+        </svg>
+        <svg id="level" viewBox="-60 -60 120 120" aria-label="Tilt">
+          <circle r="54" class="dial"/>
+          <circle r="18" class="ring"/>
+          <line x1="-54" x2="54" class="cross"/><line y1="-54" y2="54" class="cross"/>
+          <circle id="bubble" r="8" class="bubble"/>
+        </svg>
+      </div>
+      <table class="kv">
+        <thead><tr><th></th><th>X</th><th>Y</th><th>Z</th></tr></thead>
+        <tbody>
+          <tr><th>Rate °/s</th><td id="gr0">–</td><td id="gr1">–</td><td id="gr2">–</td></tr>
+          <tr><th>Angle °</th><td id="ga0">–</td><td id="ga1">–</td><td id="ga2">–</td></tr>
+          <tr><th>Accel g</th><td id="ac0">–</td><td id="ac1">–</td><td id="ac2">–</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">|accel| = <span id="acc-mag">–</span> g. Should be about 1.00 while the robot is still. The IMU calibrates for 3–5 s after boot, so keep the robot still then.</p>
+    </section>
+
+    <!-- Sensors -->
+    <section class="card">
+      <h2>Sensors &amp; IO</h2>
+      <div class="meter-row"><span>Line left</span><div class="meter"><i id="m-line0"></i></div><b id="v-line0">–</b></div>
+      <div class="meter-row"><span>Line right</span><div class="meter"><i id="m-line1"></i></div><b id="v-line1">–</b></div>
+      <div class="meter-row"><span>Rangefinder</span><div class="meter"><i id="m-range"></i></div><b id="v-range">–</b></div>
+      <div class="meter-row"><span>Battery</span><div class="meter"><i id="m-vin"></i></div><b id="v-vin">–</b></div>
+      <div class="io-row">
+        <div class="led-indicator" id="btn-indicator"><span class="dot"></span>User button</div>
+        <label class="check"><input type="checkbox" id="chk-led" disabled> Onboard LED</label>
+        <button id="btn-identify" class="ghost small" disabled>Identify (blink)</button>
+      </div>
+      <p class="hint">Line sensors read about 0 V on white and about 5 V on black. The rangefinder covers 2 cm to 4 m.</p>
+    </section>
+
+    <!-- Servos -->
+    <section class="card">
+      <h2>Servos</h2>
+      <div id="servos"></div>
+      <p class="hint">Servos stay unpowered until you move a slider or press Sweep. Outputs must be enabled.</p>
+    </section>
+
+    <!-- Telemetry / log -->
+    <section class="card">
+      <h2>Telemetry</h2>
+      <table class="kv compact">
+        <tr><th>Status rate</th><td id="t-rate">–</td></tr>
+        <tr><th>Status seq</th><td id="t-seq">–</td></tr>
+        <tr><th>Control seq echoed</th><td id="t-cseq">–</td></tr>
+        <tr><th>Control RX age</th><td id="t-age">–</td></tr>
+        <tr><th>Robot enabled</th><td id="t-ctrl">–</td></tr>
+      </table>
+      <p id="stale-tip" class="banner warn hidden">
+        Connected, but no status packets are arriving. The robot's 87–92 byte status packet needs a BLE ATT MTU of at least 95,
+        and some older OS Bluetooth stacks negotiate less. Try another browser or device, or update the OS.
+      </p>
+      <div id="log" class="log" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Requires XRP WPILib firmware with Bluetooth (v3.0+) ·
+    <a href="https://github.com/wpilibsuite/xrp-wpilib-firmware" target="_blank" rel="noopener">firmware</a>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
