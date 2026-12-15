@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#14171c">
   <title>XRP System Check</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=dev">
 </head>
 <body>
   <div class="sticky">
@@ -28,6 +28,10 @@
       </label>
       <button id="btn-stop" class="stop" disabled>STOP <small>(space)</small></button>
     </section>
+  </div>
+
+  <div id="update-banner" class="banner info hidden">
+    A new version of this app is available. <button id="btn-update" class="small primary">Reload</button>
   </div>
 
   <div id="unsupported" class="banner err hidden">
@@ -132,9 +136,11 @@
 
   <footer class="foot">
     Requires XRP WPILib firmware with Bluetooth (v3.0+) ·
-    <a href="https://github.com/wpilibsuite/xrp-wpilib-firmware" target="_blank" rel="noopener">firmware</a>
+    <a href="https://github.com/wpilibsuite/xrp-wpilib-firmware" target="_blank" rel="noopener">firmware</a> ·
+    <a href="https://github.com/bb-frc-workshops/xrp-system-test" target="_blank" rel="noopener">source</a> ·
+    version <span id="app-version">dev</span>
   </footer>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=dev"></script>
 </body>
 </html>

@@ -1,5 +1,8 @@
-import { XRP } from './xrp.js';
-import { ENCODER_CPR } from './protocol.js';
+import { XRP } from './xrp.js?v=dev';
+import { ENCODER_CPR } from './protocol.js?v=dev';
+
+// Replaced with the commit SHA by the Pages deploy workflow (.github/workflows/pages.yml).
+const APP_VERSION = 'dev';
 
 const $ = (id) => document.getElementById(id);
 const xrp = new XRP();
@@ -88,6 +91,26 @@ const servoUI = SERVO_NAMES.map((name, i) => {
     g.append(l);
   }
 }
+
+// ---------------------------------------------------------------- update check
+// GitHub Pages lets browsers cache files for 10 minutes, so an open (or cached) page can be stale.
+// Compare against the deployed version and offer a reload. Never auto-reload: it would drop the BLE link.
+
+$('app-version').textContent = APP_VERSION;
+$('btn-update').addEventListener('click', () => location.reload());
+
+async function checkForUpdate() {
+  if (APP_VERSION === 'dev') return;
+  try {
+    const res = await fetch(`version.txt?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const live = (await res.text()).trim();
+    if (live && live !== APP_VERSION) $('update-banner').classList.remove('hidden');
+  } catch { /* offline: ignore */ }
+}
+checkForUpdate();
+setInterval(checkForUpdate, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 
 // ---------------------------------------------------------------- connection
 

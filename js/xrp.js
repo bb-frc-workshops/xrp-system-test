@@ -1,6 +1,6 @@
 import {
   SERVICE_UUID, CONTROL_UUID, STATUS_UUID, NAME_PREFIX, buildControl, parseStatus,
-} from './protocol.js';
+} from './protocol.js?v=dev';
 
 const HEARTBEAT_MS = 50; // firmware watchdog is 500 ms
 const STATUS_STALE_MS = 2500;
