@@ -5,6 +5,13 @@ const $ = (id) => document.getElementById(id);
 const xrp = new XRP();
 
 const MOTOR_NAMES = ['Left', 'Right', 'Motor 3', 'Motor 4'];
+// The firmware sends raw PWM to every channel. The drive motors are mounted mirrored, so +PWM on
+// the right motor turns its wheel backward. Like WPILib's XRP template (rightMotor.setInverted(true)),
+// we invert the right motor so +power = robot-forward on both sides. The firmware already negates the
+// left encoder, so both drive encoders count up when the robot moves forward.
+const MOTOR_INVERT = [false, true, false, false];
+// Expected encoder sign for +power: drive motors must count up; motors 3/4 have no fixed orientation.
+const MOTOR_EXPECT = [1, 1, null, null];
 const SERVO_NAMES = ['Servo 1', 'Servo 2'];
 
 // Client-side tare offsets
@@ -39,7 +46,7 @@ const motorUI = MOTOR_NAMES.map((name, i) => {
   const set = (pct) => {
     slider.value = pct;
     pwr.textContent = `${pct}%`;
-    xrp.setMotor(i, pct / 100);
+    xrp.setMotor(i, (MOTOR_INVERT[i] ? -pct : pct) / 100);
   };
   slider.addEventListener('input', () => set(Number(slider.value)));
   row.querySelector('.zero').addEventListener('click', () => set(0));
@@ -465,14 +472,22 @@ async function testMotor(i, required) {
 
   const fwd = c1 - c0, rev = c3 - c2;
   const d = `+60%: ${signed(fwd)} counts, −60%: ${signed(rev)} counts`;
-  if (fwd > T && rev < -T) r.set('pass', d);
-  else if (fwd < -T && rev > T) r.set('fail', `${d}. Direction is reversed: motor or encoder cable is swapped.`);
-  else if (Math.abs(fwd) <= T && Math.abs(rev) <= T) {
+  const tracks = fwd > T && rev < -T;   // encoder counts up with + power
+  const inverse = fwd < -T && rev > T;  // encoder counts down with + power
+  const expect = MOTOR_EXPECT[i];
+  if (tracks || inverse) {
+    if (expect == null) r.set('pass', `${d}${inverse ? ' (counts down with + power; that\'s fine for an aux motor)' : ''}`);
+    else if (tracks) r.set('pass', d);
+    else r.set('fail', `${d}. Direction is reversed: + power should drive the robot forward and count up. Check the motor and encoder cables.`);
+    return { ok: expect == null || tracks, fwd, rev };
+  }
+  if (Math.abs(fwd) <= T && Math.abs(rev) <= T) {
     if (required) r.set('fail', `${d}. No movement detected: the motor isn't turning, or the encoder isn't connected.`);
     else r.set('skip', 'Nothing detected (normal if no motor is attached)');
     return { ok: false, fwd, rev };
-  } else r.set('warn', `${d}. Inconsistent: one direction only, or the encoder is intermittent.`);
-  return { ok: fwd > T && rev < -T, fwd, rev };
+  }
+  r.set('warn', `${d}. Inconsistent: one direction only, or the encoder is intermittent.`);
+  return { ok: false, fwd, rev };
 }
 
 function summary() {
