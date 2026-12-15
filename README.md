@@ -35,18 +35,31 @@ The robot's 87–92 byte status packet doesn't fit in a smaller MTU, so the firm
 
 ## Deploy to GitHub Pages
 
-1. Push this folder to a GitHub repository.
-2. Go to **Settings → Pages → Build and deployment**, set **Source** to *Deploy from a branch*, and
-   pick `main` with `/ (root)`.
-3. Open `https://<user>.github.io/<repo>/`.
+The site deploys with GitHub Actions ([.github/workflows/pages.yml](.github/workflows/pages.yml)).
 
-There's no build step. It's plain HTML, CSS and ES modules.
+1. Push this folder to a GitHub repository.
+2. Go to **Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**.
+3. Push to `main`, or run **Deploy to GitHub Pages** from the **Actions** tab.
+4. Open `https://<user>.github.io/<repo>/`. The footer shows the deployed commit ID.
+
+There's no compile step. The site is plain HTML, CSS and ES modules. The workflow only does
+cache-busting, because GitHub Pages lets browsers cache files for 10 minutes:
+
+- Every asset URL in the source ends in `?v=dev`, and that includes the imports between JS modules.
+  The workflow replaces `dev` with the commit ID, so each deploy loads fresh files. Use the same
+  `?v=dev` suffix when you add a file or an import. The workflow fails if any reference is left
+  unstamped.
+- The workflow also writes a `version.txt` file. A page that's out of date compares itself
+  against it and shows a **Reload** banner. It never reloads by itself, which would drop the
+  robot's Bluetooth connection.
 
 ## Run locally
 
 ```sh
 python -m http.server 8000   # then open http://localhost:8000
 ```
+
+When run locally, the footer shows version `dev` and the update check is off.
 
 ## Code layout
 
@@ -64,3 +77,10 @@ python -m http.server 8000   # then open http://localhost:8000
 - Motors are int16 in -255..255. Servos are uint8 degrees in 0..180. DIO1 is the onboard LED.
   Analog channels 0, 1 and 2 are the left line sensor, right line sensor and rangefinder
   (0–5 V scaled to 0..65535).
+- **Motor direction:** the firmware sends raw PWM to every channel and doesn't invert any motor.
+  The drive motors are mounted mirror-image, so +PWM on the right motor turns its wheel backward.
+  Like WPILib's XRP template (`rightMotor.setInverted(true)`), this app inverts the right motor,
+  so +power drives the robot forward on both sides. The firmware negates only the left encoder,
+  so both drive encoders count up when the robot moves forward. Motors 3 and 4 have no fixed
+  mounting, so the check accepts either encoder direction for them. This is set by
+  `MOTOR_INVERT` and `MOTOR_EXPECT` at the top of `js/app.js`.
